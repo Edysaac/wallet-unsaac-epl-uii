@@ -2,7 +2,8 @@
 
 > Revisión P7: 29/12/2026. No es una certificación MASVS ni un pentest.
 > Actualización P8: 29/12/2026, configuración de release cerrada sin publicar.
-> El AAB utiliza respaldo debug; no se configuró una clave de producción.
+> P8 utilizó respaldo debug; en un seguimiento posterior se configuró una
+> clave propia local y se recompiló, sin mover la etiqueta ni publicar la app.
 > No se utilizaron credenciales reales en las pruebas automatizadas.
 
 ## 1. Alcance y modelo de amenazas
@@ -60,8 +61,8 @@ Las reglas controlan propiedad, no validan el esquema completo de documentos.
 |---|---|---|
 | `lib/firebase_options.dart` | Sí; configuración local modificada por FlutterFire | Identificadores públicos, no credenciales de servidor. Restricciones de API en consola no verificadas. |
 | `android/app/google-services.json` | No | Existe localmente; excluido también por el archivo raíz desde P8. |
-| `android/key.properties` | No | Ausente; protegido por exclusiones raíz y de Android. Firma condicional preparada; se usa respaldo debug. |
-| `*.jks` / `*.keystore` | No | Sin coincidencias versionadas; las exclusiones raíz protegen cualquier subcarpeta. |
+| `android/key.properties` | No | Existe localmente con contraseñas aleatorias; ignorado por Git y con permisos NTFS restringidos. No se imprime ni se comparte su contenido. |
+| `*.jks` / `*.keystore` | No | La clave propia está fuera del repositorio; sin coincidencias versionadas. Las exclusiones raíz protegen copias accidentales dentro del proyecto. |
 | `android/key.properties.example` | Sí, checkpoint P8 | Creado con marcadores; no contiene contraseñas reales. |
 
 Comandos de verificación ejecutados:
@@ -96,18 +97,20 @@ que trata resistencia a ingeniería inversa y manipulación.
 |---|---|---|---|---|
 | 1 | El escaneo trataba cualquier identificador de API de Firebase como secreto y recorría archivos ignorados. | Medio: falso positivo y resultado engañoso | Escanear archivos versionados y candidatos no ignorados; clasificar identificadores Firebase solo en sus archivos conocidos, sin omitir detección de claves privadas. | Corregido en P7. |
 | 2 | El control de firma aceptaba la mera aparición de `signingConfigs`, incluso al usar debug. | Medio | Exigir referencia explícita a una configuración release. | Control fortalecido en P7; configuración implementada en P8. |
-| 3 | Permiso principal, firma condicional, plantilla y exclusiones raíz incompletos. | Alto para entregar una variante de producción | Configurados y verificados en P8; no se elimina ningún requisito del script. | Cerrado en configuración. Clave propia de producción pendiente. |
+| 3 | Permiso principal, firma condicional, plantilla y exclusiones raíz incompletos. | Alto para entregar una variante de producción | Configurados y verificados en P8; seguimiento posterior prueba la firma propia local. | Configuración y firma propia verificadas; publicación no realizada. |
 | 4 | Sin secretos privados evidentes ni archivos de firma versionados en las búsquedas realizadas. | Riesgo residual no cuantificado | Revisar archivos actuales y nombres sensibles en el historial; no interpretar esta búsqueda como garantía absoluta. | Revisión realizada; controles de consola pendientes. |
 
 ## 7. Conclusión
 
-- Nivel de riesgo residual: configuración académica reproducible; no listo para
-  una pista de Play mientras el artefacto siga usando firma debug.
+- Nivel de riesgo residual: clave propia local y artefacto firmado verificados;
+  publicación y controles de consola no evaluados. Se requiere respaldo privado
+  del almacén y de las contraseñas por parte del estudiante.
 - Limitaciones: configuración real de Firebase aportada por el estudiante; no
   se verificaron restricciones de API, aislamiento en producción ni almacenamiento
   nativo de credenciales. La documentación de Firebase aclara que sus claves de
   cliente son públicas por diseño: https://firebase.google.com/docs/projects/api-keys.
-- Revisión técnica: Codex. P7 aceptado y P8 autorizado para commit por el estudiante; revisión final P9 pendiente.
+- Revisión técnica: Codex. P9 ejecutado en modo de solo lectura; los pendientes
+  de rama y etiqueta se resolvieron después. Informe y defensa siguen pendientes.
 
 Último script P7: suite 99/99, cobertura 1201/1437 (83,58 %), código de salida 1.
 Permanecen seis fallos explícitos de P8: INTERNET en manifiesto principal,
@@ -122,3 +125,13 @@ restricciones de API no verificadas y firma debug de respaldo. El AAB existe,
 su ZIP es íntegro y bundletool 1.18.3 validate devolvió 0. Certificado público
 de firma identificado como Android Debug. No se creó key.properties ni keystore.
 La validación no equivale a aprobación en Play ni a auditoría de producción.
+
+Seguimiento local de firma (29/12/2026): se generó un almacén JKS con clave RSA
+mediante keytool fuera de Git y contraseñas aleatorias guardadas solo en las
+propiedades locales ignoradas. No se sobrescribió una clave previa. El ajuste
+inicial de ACL falló por el formato del identificador y se corrigió; ambos
+archivos quedaron con herencia NTFS desactivada y acceso explícito para el
+usuario, SYSTEM y administradores. No se muestran valores privados en el chat.
+El AAB recompilado tiene un certificado igual al del almacén y distinto de
+Android Debug; jarsigner y bundletool validaron el artefacto. Script: 99/99,
+83,44 %, 0 fallos y 3 avisos (lcov, restricciones API y presencia de firma local).

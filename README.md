@@ -7,15 +7,19 @@ Firebase Auth/Firestore, Open-Meteo y gráficas con fl_chart.
 ## Estado verificable
 
 - Versión: `2.0.0+2`; paquete: `pe.edu.unsaac.wallet_unsaac`.
-- Rama de trabajo: `release/2.0-rc2`. P9 y etiqueta final todavía pendientes.
+- Rama de trabajo: `release/2.0-rc2`; etiqueta `v2.0.0-rc2` publicada en
+  `5d24cd4`. El seguimiento local de firma no mueve esa etiqueta.
 - Entorno real: Flutter 3.47.5, Dart 3.13.4, Android SDK compile/target 36,
   minSdk 24; emulador Android 17/API 37.
 - H1–H4 implementados; P7 aceptado por el estudiante. P8 prepara la
   configuración y el artefacto, sin publicar en Google Play.
 - P7: suite 99/99, cobertura 1201/1437 = 83,58 %, integración Android demo 2/2.
   La última verificación de P8 se registra en el checklist enlazado abajo.
-- AAB generado en P8: 56 625 504 bytes (54,00 MiB), con **firma debug de respaldo**.
-  No existe una clave release local y no se presenta como firma de producción.
+- AAB actual, recompilado tras P9: 56 625 582 bytes (54,00 MiB), con **clave
+  propia de firma**, guardada fuera del repositorio. El certificado coincide
+  con el almacén local y no es Android Debug. No se publicó la app en Play.
+- Verificación del seguimiento local: 99/99, 1199/1437 líneas (83,44 %),
+  script con 0 fallos y 3 avisos. Los resultados de P7/P8 anteriores son históricos.
 
 El detalle vigente de comandos, resultado del script y artefacto está en
 [checklist_publicacion.md](docs/checklist_publicacion.md).
@@ -136,8 +140,9 @@ Ese comando conserva el modo demo por defecto y el clima HTTP; no activa
 Firestore real dentro del artefacto.
 
 - [android/key.properties.example](android/key.properties.example) contiene
-  solo marcadores. Para usar una clave propia, copiar a key.properties
-  localmente y completar storePassword, keyPassword, keyAlias y storeFile.
+  solo marcadores. En una instalación nueva sin clave previa, copiar a
+  key.properties localmente y completar storePassword, keyPassword, keyAlias
+  y storeFile. En este equipo ya existen: no sobrescribir ni regenerar la clave.
 - storeFile se resuelve desde android/app. Nunca guardar la clave ni sus
   contraseñas en Git o en el informe.
 - Si existe key.properties, se exigen las cuatro propiedades y se utiliza
@@ -150,6 +155,12 @@ Firestore real dentro del artefacto.
 - El AAB de P8 fue validado con bundletool 1.18.3 y su certificado debug
   fue confirmado. La validación estructural no es una prueba de instalación
   del AAB ni de aceptación en Google Play.
+- En el seguimiento del 29/12/2026 se generó una clave propia fuera de Git,
+  se guardaron contraseñas aleatorias solo en propiedades locales ignoradas
+  y se restringieron permisos NTFS al usuario, SYSTEM y administradores.
+  Se recompiló el AAB y se comprobaron firma, coincidencia de certificado,
+  integridad ZIP y bundletool. Es una nueva evidencia, no una modificación
+  retroactiva del AAB debug registrado en P8.
 
 El archivo raíz de exclusiones protege propiedades, keystores, configuración
 Android, cuentas de servicio con nombres habituales y archivos de entorno.
@@ -160,12 +171,15 @@ consola todavía requieren revisión.
 ## Límites y cierre
 
 - No se publicó en Google Play, no se creó una pista ni un enlace de instalación.
-- No hay clave de producción configurada. El AAB actual no está listo para
-  presentarse como un release firmado para una pista de Play.
+- Hay clave propia local configurada. No se verificaron requisitos de cuenta,
+  ficha ni aceptación en Play; la firma propia no equivale a publicación.
+  El estudiante debe conservar copia privada del almacén y sus contraseñas.
 - P7 detectó frames lentos en el emulador con trazado; no se afirma rendimiento
   de producción, ausencia de fugas o resultados con colecciones grandes.
 - Las pruebas no cubren por completo el adaptador Firebase Auth y su bootstrap.
-- P8 autorizado para guardar en Git. Revisión P9, etiqueta y entrega del informe pendientes.
+- P9 ejecutado en modo de solo lectura; rama y etiqueta publicadas. Informe,
+  declaración y defensa pendientes. El estudiante autorizó el commit/push de
+  los cambios documentales de firma; la etiqueta publicada no se mueve.
 - No se inventan decisiones, iteraciones propias ni reflexiones del estudiante.
 
 El registro de prompts está en [bitacora_prompts.md](docs/bitacora_prompts.md).

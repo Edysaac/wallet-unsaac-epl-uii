@@ -76,7 +76,7 @@ flutter run --profile -d emulator-5554 --dart-define=USE_LIVE_WEATHER=false
 ```
 
 Línea base: 94 pruebas aprobadas, 975/1428 líneas (68,28 %).
-Última ejecución del script con cobertura: 99 pruebas aprobadas,
+Cierre de P7 del script con cobertura: 99 pruebas aprobadas,
 1201/1437 líneas (83,58 %; el script muestra 83,6 %).
 Integración Android: 2/2 recorridos demo, ejecutados también después de corregir
 las lecturas duplicadas. Estas dos ejecuciones reutilizan escenarios widget:
@@ -119,3 +119,12 @@ compile/target SDK 36, minSdk 24. El artefacto usa el modo demo y clima HTTP por
 defecto y firma debug de respaldo, no una clave propia de producción.
 ZIP comprobado, bundletool 1.18.3 validate aprobado. No se midieron tiempos de
 arranque, FPS ni memoria de este AAB; permanecen las limitaciones de P7.
+
+## Seguimiento local de firma (29/12/2026)
+
+Con la misma fuente y una clave propia local fuera de Git, se recompiló el AAB:
+56 625 582 bytes (54,00 MiB), certificado coincidente con el almacén y distinto
+de Android Debug. jarsigner y bundletool validaron el nuevo artefacto. No se
+atribuyen mejoras de rendimiento a un cambio de firma. La última ejecución
+del script del seguimiento registró 99/99 y 1199/1437 líneas (83,44 %); los
+valores de P7/P8 anteriores corresponden a sus respectivas ejecuciones.
