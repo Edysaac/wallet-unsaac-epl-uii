@@ -1,8 +1,9 @@
 # Revisión de seguridad — Wallet UNSAAC RC 2
 
 > Revisión P7: 29/12/2026. No es una certificación MASVS ni un pentest.
-> Los controles de release de P8 permanecen pendientes. No se publicaron
-> recursos ni se utilizaron credenciales reales en las pruebas automatizadas.
+> Actualización P8: 29/12/2026, configuración de release cerrada sin publicar.
+> El AAB utiliza respaldo debug; no se configuró una clave de producción.
+> No se utilizaron credenciales reales en las pruebas automatizadas.
 
 ## 1. Alcance y modelo de amenazas
 
@@ -58,10 +59,10 @@ Las reglas controlan propiedad, no validan el esquema completo de documentos.
 | Archivo | ¿Versionado? | Justificación |
 |---|---|---|
 | `lib/firebase_options.dart` | Sí; configuración local modificada por FlutterFire | Identificadores públicos, no credenciales de servidor. Restricciones de API en consola no verificadas. |
-| `android/app/google-services.json` | No | Existe localmente; excluido en `.git/info/exclude`. Exclusión portable pendiente de P8. |
-| `android/key.properties` | No | Ausente; ignorado por `android/.gitignore`. Configuración release pendiente. |
-| `*.jks` / `*.keystore` | No | Sin coincidencias versionadas; Android tiene exclusiones locales al subárbol. Falta protección en el archivo raíz para P8. |
-| `android/key.properties.example` | No | Todavía no existe; se creará en P8. |
+| `android/app/google-services.json` | No | Existe localmente; excluido también por el archivo raíz desde P8. |
+| `android/key.properties` | No | Ausente; protegido por exclusiones raíz y de Android. Firma condicional preparada; se usa respaldo debug. |
+| `*.jks` / `*.keystore` | No | Sin coincidencias versionadas; las exclusiones raíz protegen cualquier subcarpeta. |
+| `android/key.properties.example` | Sí, checkpoint P8 | Creado con marcadores; no contiene contraseñas reales. |
 
 Comandos de verificación ejecutados:
 
@@ -84,7 +85,7 @@ que trata resistencia a ingeniería inversa y manipulación.
 | MASVS-AUTH: autenticación y autorización | Sí | Firebase Auth como proveedor; guardián y reglas por UID probados. No se auditó internamente el SDK. |
 | MASVS-STORAGE: almacenamiento | Sí | No se detectaron archivos sensibles versionados ni patrones evidentes de claves privadas en el código revisado; no se inspeccionó el almacenamiento nativo del SDK. |
 | MASVS-NETWORK: comunicaciones | Sí | Endpoint de clima HTTPS; sin URLs HTTP externas en `lib/`. No se realizó auditoría TLS ni verificación de restricciones de claves en consola. |
-| MASVS-PLATFORM: plataforma | Sí | INTERNET está en debug/profile, no en el manifiesto principal: pendiente P8. |
+| MASVS-PLATFORM: plataforma | Sí | P8 añade INTERNET al manifiesto principal y verifica su presencia en el manifiesto release fusionado. |
 | MASVS-CODE: calidad | Sí | Dependencias de aplicación conservadas y fijadas; análisis y pruebas ejecutados. No se realizó un análisis completo de vulnerabilidades de terceros. |
 | MASVS-PRIVACY: privacidad | Sí | Pruebas con datos ficticios; sin print/debugPrint en `lib/`; no se exportaron datos reales del usuario. |
 | MASVS-RESILIENCE: ingeniería inversa/manipulación | Fuera de alcance | No se evaluaron medidas antimanipulación ni se afirma conformidad. |
@@ -94,18 +95,19 @@ que trata resistencia a ingeniería inversa y manipulación.
 | N.º | Hallazgo | Riesgo (alto/medio/bajo) | Acción tomada | Estado |
 |---|---|---|---|---|
 | 1 | El escaneo trataba cualquier identificador de API de Firebase como secreto y recorría archivos ignorados. | Medio: falso positivo y resultado engañoso | Escanear archivos versionados y candidatos no ignorados; clasificar identificadores Firebase solo en sus archivos conocidos, sin omitir detección de claves privadas. | Corregido en P7. |
-| 2 | El control de firma aceptaba la mera aparición de `signingConfigs`, incluso al usar debug. | Medio | Exigir referencia explícita a una configuración release. | Control fortalecido; configuración pendiente P8. |
-| 3 | Permiso principal, firma condicional, plantilla y exclusiones raíz incompletos. | Alto para entregar una variante de producción | No anticipar P8; conservar fallos visibles en el script. | Abierto, P8. |
+| 2 | El control de firma aceptaba la mera aparición de `signingConfigs`, incluso al usar debug. | Medio | Exigir referencia explícita a una configuración release. | Control fortalecido en P7; configuración implementada en P8. |
+| 3 | Permiso principal, firma condicional, plantilla y exclusiones raíz incompletos. | Alto para entregar una variante de producción | Configurados y verificados en P8; no se elimina ningún requisito del script. | Cerrado en configuración. Clave propia de producción pendiente. |
 | 4 | Sin secretos privados evidentes ni archivos de firma versionados en las búsquedas realizadas. | Riesgo residual no cuantificado | Revisar archivos actuales y nombres sensibles en el historial; no interpretar esta búsqueda como garantía absoluta. | Revisión realizada; controles de consola pendientes. |
 
 ## 7. Conclusión
 
-- Nivel de riesgo residual: no listo para release hasta cerrar P8.
+- Nivel de riesgo residual: configuración académica reproducible; no listo para
+  una pista de Play mientras el artefacto siga usando firma debug.
 - Limitaciones: configuración real de Firebase aportada por el estudiante; no
   se verificaron restricciones de API, aislamiento en producción ni almacenamiento
   nativo de credenciales. La documentación de Firebase aclara que sus claves de
   cliente son públicas por diseño: https://firebase.google.com/docs/projects/api-keys.
-- Revisión técnica: Codex; aceptación y revisión final del estudiante pendientes.
+- Revisión técnica: Codex. P7 aceptado y P8 autorizado para commit por el estudiante; revisión final P9 pendiente.
 
 Último script P7: suite 99/99, cobertura 1201/1437 (83,58 %), código de salida 1.
 Permanecen seis fallos explícitos de P8: INTERNET en manifiesto principal,
@@ -113,3 +115,10 @@ plantilla de firma, lectura de propiedades, configuración de firma release y
 dos controles de exclusiones en el archivo raíz. Tres avisos: lcov ausente,
 restricciones de API Firebase no verificadas y AAB ausente. No se usó skip ni
 se rebajaron los requisitos para presentar la entrega como lista.
+
+Actualización P8: los seis fallos de configuración anteriores quedaron resueltos.
+El script terminó con salida 0, sin fallos y con avisos explícitos de lcov ausente,
+restricciones de API no verificadas y firma debug de respaldo. El AAB existe,
+su ZIP es íntegro y bundletool 1.18.3 validate devolvió 0. Certificado público
+de firma identificado como Android Debug. No se creó key.properties ni keystore.
+La validación no equivale a aprobación en Play ni a auditoría de producción.

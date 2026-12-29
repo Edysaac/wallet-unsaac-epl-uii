@@ -43,3 +43,16 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Configuración y firma locales (la plantilla key.properties.example sí se incluye)
+key.properties
+*.jks
+*.keystore
+*.p12
+google-services.json
+.env
+.env.*
+*.env
+*.env.*
+serviceAccount*.json
+service-account*.json

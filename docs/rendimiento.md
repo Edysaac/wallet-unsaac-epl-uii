@@ -109,3 +109,13 @@ herramienta no está instalada.
 - Referencias: https://docs.flutter.dev/perf/ui-performance y
   https://docs.flutter.dev/tools/devtools/performance. El modo debug no se usó
   para afirmar rendimiento de producción.
+
+## Actualización de artefacto P8 (29/12/2026)
+
+`flutter build appbundle --release` terminó correctamente y produjo un AAB de
+56 625 504 bytes (54,00 MiB). Es un paquete multi-ABI, no comparable directamente
+con el APK profile de 34,2 MB. Se conservó versión 2.0.0+2 y paquete original;
+compile/target SDK 36, minSdk 24. El artefacto usa el modo demo y clima HTTP por
+defecto y firma debug de respaldo, no una clave propia de producción.
+ZIP comprobado, bundletool 1.18.3 validate aprobado. No se midieron tiempos de
+arranque, FPS ni memoria de este AAB; permanecen las limitaciones de P7.

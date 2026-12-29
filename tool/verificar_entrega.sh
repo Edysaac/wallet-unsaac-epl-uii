@@ -211,6 +211,9 @@ require_contains "README.md" 'flutter test' "README con comandos de verificació
 if [ -f "android/key.properties" ] || [ -f "android/keystore" ]; then
   warn "Hay archivos locales de firma; verifica que no estén versionados"
 fi
+if [ ! -f "android/key.properties" ]; then
+  warn "No hay key.properties local: la configuración usa respaldo debug; no equivale a firma de producción"
+fi
 if [ -f "build/app/outputs/bundle/release/app-release.aab" ]; then
   ok "AAB de release encontrado"
 else

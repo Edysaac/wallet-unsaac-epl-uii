@@ -1,73 +1,120 @@
 # Checklist de publicación — Wallet UNSAAC RC 2
 
-> **Plantilla.** Complétala en el Hito 5 (prompt P8) con evidencia real.
-> Marca `[x]` solo cuando exista una verificación reproducible. No publiques
-> la app en Google Play de forma pública: el alcance académico es la pista de
-> prueba interna o un AAB firmado. No incluyas credenciales en el repositorio.
+> Evidencia P8, 29/12/2026. No se publicó en Google Play.
+> Firma condicional preparada; el AAB generado usa **debug de respaldo**.
+> No existe key.properties local. No se presenta como firma de producción.
 
 ## 1. Versión y configuración
 
-- [ ] `pubspec.yaml` declara `version: 2.0.0+2` y el `versionCode` es mayor que
-      el de la entrega anterior.
-- [ ] `applicationId` es `pe.edu.unsaac.wallet_unsaac`.
-- [ ] `minSdk`, `targetSdk` y `compileSdk` están explicados en el informe.
-- [ ] El permiso `android.permission.INTERNET` está en
-      `android/app/src/main/AndroidManifest.xml` (no solo en debug).
-- [ ] La app funciona en un emulador o dispositivo con `flutter run` y en
-      compilación release con `flutter build appbundle` (si el entorno lo
-      permite).
+- [x] pubspec declara `2.0.0+2`; manifiesto release fusionado confirma
+      versionName 2.0.0 y versionCode 2.
+- [ ] Comparación con el versionCode de una entrega previa en Play:
+      no comprobada; no se modificó la versión para inventar ese incremento.
+- [x] applicationId y paquete: `pe.edu.unsaac.wallet_unsaac`, sin cambios.
+- [x] compileSdk 36, targetSdk 36 y minSdk 24; obtenidos de FlutterExtension
+      instalado y del manifiesto release fusionado.
+- [x] INTERNET declarado en el manifiesto principal y presente en el fusionado.
+- [x] Demo revisado en Android (P5/P6), integración demo Android 2/2 (P7)
+      y AAB release compilado (P8). No se instaló el AAB directamente.
 
 ## 2. Firma y AAB
 
-- [ ] `android/key.properties.example` documenta las variables necesarias.
-- [ ] `android/key.properties` y el almacén de claves existen **solo** en el
-      equipo local; no están versionados.
-- [ ] `android/app/build.gradle.kts` configura `signingConfigs.release` y lo
-      usa en `buildTypes.release` cuando hay credenciales.
-- [ ] `.gitignore` excluye `key.properties`, `*.jks`, `*.keystore`,
-      `google-services.json` y archivos de entorno.
-- [ ] `flutter build appbundle --release` genera
-      `build/app/outputs/bundle/release/app-release.aab` (o se documenta por
-      qué no se pudo generar en el laboratorio).
-- [ ] El AAB se verificó con `bundletool` o se instaló la variante de prueba.
+- [x] [key.properties.example](../android/key.properties.example) contiene
+      storePassword, keyPassword, keyAlias y storeFile sin valores reales.
+      Incluido en el checkpoint P8; consultar su hash en el historial Git.
+- [ ] Clave propia de release configurada localmente: pendiente. No se creó
+      un keystore ni un archivo real de contraseñas.
+- [x] Gradle configura signingConfigs.release y lo selecciona si existe
+      android/key.properties; exige las cuatro propiedades no vacías.
+- [x] Sin propiedades locales, el build usa debug con advertencia explícita.
+      No se considera una firma definitiva.
+- [x] Las exclusiones raíz cubren propiedades, keystores, configuración
+      Android y archivos de entorno; comprobadas mediante git check-ignore.
+- [x] `flutter build appbundle --release` terminó con código 0 y generó
+      `build/app/outputs/bundle/release/app-release.aab`.
+- [x] bundletool 1.18.3 validate terminó con código 0. La herramienta auxiliar
+      se descargó temporalmente desde su repositorio oficial y se eliminó;
+      no se añadió una dependencia al proyecto.
+- [x] ZIP íntegro; BundleConfig.pb y manifiesto del módulo base presentes.
+      Certificado del bloque de firma identificado como Android Debug.
+
+Artefacto real:
+
+| Dato | Resultado |
+|---|---|
+| Tamaño | 56 625 504 bytes = 54,00 MiB |
+| SHA-256 | `7c51a732acc950c18218773c7108d4d79d7b2b8c53b80d294f5e1d6e57b20ba6` |
+| Modo de aplicación | Demo por defecto, clima HTTP; el comando no activa USE_FIREBASE. |
+| Firma utilizada | Android Debug; no había key.properties. |
+| Firma de producción | Pendiente; la rama con clave real no se probó con un keystore propio. |
+| Instalación del AAB | No realizada; validación estructural no equivale a instalación ni aceptación en Play. |
+
+jarsigner (JDK 25) informó `jar verified` con avisos de certificado autofirmado,
+cadena no confiable, ausencia de timestamp y diferencias de lectura
+JarFile/JarInputStream del contenedor. No se reempaquetó el AAB para ocultarlos.
+bundletool aceptó su estructura. El certificado se comprobó leyendo el bloque
+público de firma con keytool; la lectura inicial localizada de keytool falló y
+se repitió correctamente con idioma inglés. Ninguna de estas verificaciones
+convierte el certificado debug en una clave de producción.
 
 ## 3. Firebase y seguridad
 
-- [ ] Corren las reglas de `firestore.rules` y se probaron con dos usuarios
-      distintos (aislamiento).
-- [ ] No hay reglas globales `allow read, write: if true` ni comodines.
-- [ ] No hay `google-services.json`, cuentas de servicio, contraseñas ni
-      claves privadas en el repositorio.
-- [ ] Las claves de Firebase se tratan como públicas; la autorización real está
-      en las reglas y en Auth.
-- [ ] El cierre de sesión limpia el estado y redirige al login.
-- [ ] `flutter analyze` termina sin observaciones.
+- [x] Reglas estrictas por UID, sin permiso global; P4 comprobó 16 casos en
+      emuladores y la aceptación posterior permanece en verde.
+- [ ] Aislamiento entre dos cuentas en Firebase de producción: pendiente de
+      confirmación; ver datos en la consola no demuestra ese aislamiento.
+- [x] Sin archivos de firma ni google-services.json versionados en las búsquedas.
+      La configuración Android existe solo localmente y ahora tiene exclusión
+      portable en el archivo raíz.
+- [x] Identificadores públicos Firebase diferenciados de secretos privados.
+- [ ] Restricciones de API en consola: no verificadas.
+- [x] Cierre de sesión y guardián probados en widget e integración Android demo.
+- [x] Análisis sin observaciones y script sin fallos de configuración.
+- [x] Google Services condicionado a la presencia del archivo Android local;
+      la configuración del demo no obliga a versionarlo.
 
 ## 4. Contenido de tienda (si aplica)
 
-- [ ] Nombre de la app, descripción corta y descripción completa.
-- [ ] Ícono y gráfico promocional (si se entrega).
-- [ ] Clasificación de contenido y público objetivo.
-- [ ] Política de privacidad y formulario de **Seguridad de los datos**.
-- [ ] Capturas de pantalla actualizadas.
-- [ ] Ficha revisada por el docente antes de subir a pista interna.
+No aplica a la ejecución realizada: no se creó una ficha, pista ni enlace.
+
+Pasos documentados para una futura pista interna, no ejecutados:
+1. Preparar una clave de subida propia fuera de Git y regenerar/verificar el AAB.
+2. Con autorización expresa y cuenta de Play Console, completar ficha, público,
+   políticas de privacidad y seguridad de datos según los datos realmente tratados.
+3. Crear una versión en la pista de pruebas internas, seleccionar testers
+   y revisar los avisos antes de habilitar la distribución.
+4. Conservar la evidencia real y el enlace de participación solo si se genera.
+
+La pista interna y Internal App Sharing son mecanismos distintos:
+- https://support.google.com/googleplay/android-developer/answer/9845334
+- https://support.google.com/googleplay/android-developer/answer/9844679
+
+No se propone publicar la app como parte de esta evaluación.
+Datos tratados: correo/UID para sesión; título, categoría, monto, tipo y fecha
+de movimientos por usuario; clima de coordenadas fijas de Cusco. No se enviaron
+datos financieros a Open-Meteo. No se declara una política de privacidad
+publicada ni una ficha de seguridad de datos que no se haya completado.
 
 ## 5. Evidencias para el informe
 
-| Evidencia | Archivo o captura | Estado |
+| Evidencia | Archivo o registro | Estado |
 |---|---|---|
-| `flutter analyze` | | |
-| `flutter test` | | |
-| Cobertura | | |
-| Reglas probadas | | |
-| AAB firmado | | |
-| Instalación en dispositivo | | |
-| Revisión de seguridad | | |
+| Análisis y pruebas | Script P8 con cobertura | Suite 99/99 y análisis limpio. |
+| Cobertura | coverage/lcov.info; detalle en rendimiento.md | Último valor P8 en la bitácora; no se excluyeron archivos. |
+| Reglas | firestore.rules, aceptación y registro de emuladores P4 | Verificadas localmente; límites de producción declarados. |
+| AAB | Ruta, tamaño y SHA-256 anteriores | Generado y validado; firma debug explícita. |
+| Instalación en dispositivo | Integración Android demo P7 | 2/2; no es instalación del AAB de P8. |
+| Seguridad | seguridad.md | Configuración cerrada; restricciones de consola pendientes. |
+| Rendimiento | rendimiento.md; capturas DevTools P7 en el chat | Profile medido; sin atribuir mejora temporal no medida a P8. |
 
 ## 6. Cierre
 
-- [ ] README actualizado con estado final, comandos y limitaciones.
-- [ ] `docs/seguridad.md` y `docs/rendimiento.md` completos.
-- [ ] Tag `v2.0.0-rc2` creado y publicado en el remoto.
-- [ ] Informe PDF entregado según la plantilla común.
-- [ ] Defensa individual preparada (5 minutos).
+- [x] README actualizado y documentación existente de seguridad/rendimiento coherente.
+- [x] Revisión de archivos seleccionables para Git; secretos y artefactos excluidos.
+- [x] Autorización del estudiante para guardar los cambios de P8 en Git.
+- [x] Checkpoint de P8 y configuración Firebase; consultar el hash en el historial.
+- [ ] Revisión adversarial P9, etiqueta v2.0.0-rc2 y publicación remota: pendientes.
+- [ ] Informe PDF y declaración firmada: pendientes del estudiante.
+- [ ] Defensa ensayada: pendiente del estudiante.
+
+Referencia de compilación/firma: https://docs.flutter.dev/deployment/android.

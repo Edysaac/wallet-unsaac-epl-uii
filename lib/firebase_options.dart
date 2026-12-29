@@ -32,10 +32,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'REEMPLAZAR_API_KEY',
-    appId: 'REEMPLAZAR_APP_ID',
-    messagingSenderId: 'REEMPLAZAR_MESSAGING_SENDER_ID',
-    projectId: 'REEMPLAZAR_PROJECT_ID',
-    storageBucket: 'REEMPLAZAR_PROJECT_ID.firebasestorage.app',
+    apiKey: 'AIzaSyBakGxlle3DS4EQEx-3IwG22oRzjEuzxss',
+    appId: '1:262782830055:android:6a5a548e46a2c52fd6e942',
+    messagingSenderId: '262782830055',
+    projectId: 'wallet-unsaac-eb64f',
+    storageBucket: 'wallet-unsaac-eb64f.firebasestorage.app',
   );
 }

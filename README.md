@@ -1,273 +1,173 @@
-# Wallet UNSAAC — código base de la EPL-UII
+# Wallet UNSAAC — release candidate 2.0
 
-Proyecto Flutter del curso **Desarrollo de Software II (IF616BIN)** de la
-Escuela Profesional de Ingeniería Informática y de Sistemas de la UNSAAC.
-Es el punto de partida de la **Evaluación Práctica de Laboratorio de la
-Unidad II (EPL-UII)**: «Wallet UNSAAC: del prototipo al producto».
+Aplicación Android de finanzas personales para la EPL-UII de Desarrollo de
+Software II (UNSAAC). Arquitectura por funcionalidades, BLoC, repositorios,
+Firebase Auth/Firestore, Open-Meteo y gráficas con fl_chart.
 
-- **Versión:** `2.0.0+2` (release candidate 2).
-- **Plataforma:** Android (`pe.edu.unsaac.wallet_unsaac`).
-- **Entorno verificado:** Flutter 3.44.9 · Dart 3.12.2.
-- **Estado inicial:** la app arranca en modo demo, `flutter analyze` está
-  limpio y las pruebas base pasan. Las pruebas de aceptación de los hitos 1 a 4
-  fallan en su mayoría a propósito (41 de 46; 5 ya pasan como línea base
-  parcial): son la especificación ejecutable de la evaluación.
+## Estado verificable
 
-> Este repositorio **no contiene la solución**. Los `TODO(hitoN)` marcan los
-> puntos que debes completar con ayuda de la guía y de la IA generativa. Lee la
-> guía antes de pedir código: el método Devin exige contexto, alcance,
-> criterios de aceptación y verificación.
+- Versión: `2.0.0+2`; paquete: `pe.edu.unsaac.wallet_unsaac`.
+- Rama de trabajo: `release/2.0-rc2`. P9 y etiqueta final todavía pendientes.
+- Entorno real: Flutter 3.47.5, Dart 3.13.4, Android SDK compile/target 36,
+  minSdk 24; emulador Android 17/API 37.
+- H1–H4 implementados; P7 aceptado por el estudiante. P8 prepara la
+  configuración y el artefacto, sin publicar en Google Play.
+- P7: suite 99/99, cobertura 1201/1437 = 83,58 %, integración Android demo 2/2.
+  La última verificación de P8 se registra en el checklist enlazado abajo.
+- AAB generado en P8: 56 625 504 bytes (54,00 MiB), con **firma debug de respaldo**.
+  No existe una clave release local y no se presenta como firma de producción.
 
-## Inicio rápido
+El detalle vigente de comandos, resultado del script y artefacto está en
+[checklist_publicacion.md](docs/checklist_publicacion.md).
+Seguridad y mediciones: [seguridad.md](docs/seguridad.md) y
+[rendimiento.md](docs/rendimiento.md).
 
-Requisitos: Flutter 3.44.9 o superior (canal estable), Dart 3.12.0 o superior,
-Android Studio con SDK de Android y un emulador/dispositivo; Git.
+## Inicio rápido y modos
+
+Desde la raíz:
 
 ```bash
 flutter pub get
 flutter analyze
-flutter test test/base          # línea base: debe pasar
-flutter test test/acceptance    # hitos pendientes: falla al inicio
-flutter run                      # modo demo, sin Firebase
+flutter test
+flutter run --dart-define=USE_LIVE_WEATHER=false
 ```
 
-Credenciales del modo demo: `demo@unsaac.edu.pe` / `demo1234`.
+En la pantalla de acceso, el botón «Completar credenciales demo» permite
+probar sin una cuenta real. Los datos demo se guardan en memoria y se reinician
+al terminar el proceso.
 
-### Modos de ejecución
-
-| Modo | Comando | Comportamiento |
+| Modo | Comando | Servicios |
 |---|---|---|
-| Demo (por defecto) | `flutter run` | Auth y billetera en memoria; clima real de Open-Meteo. |
-| Demo sin red | `flutter run --dart-define=USE_LIVE_WEATHER=false` | Clima de respaldo de Cusco. |
-| Firebase | `flutter run --dart-define=USE_FIREBASE=true` | Firebase Auth + Cloud Firestore reales. Requiere `flutterfire configure`. |
+| Demo por defecto | `flutter run` | Auth/billetera en memoria y clima HTTP. |
+| Demo sin red | `flutter run --dart-define=USE_LIVE_WEATHER=false` | Auth, billetera y clima locales. |
+| Firebase | `flutter run --dart-define=USE_FIREBASE=true --dart-define=USE_LIVE_WEATHER=false` | Auth/Firestore del proyecto configurado; clima local. |
+| Profile reproducible | `flutter run --profile -d emulator-5554 --dart-define=USE_LIVE_WEATHER=false` | Demo local para medir sin servicios externos. |
 
-Si `USE_FIREBASE=true` pero `lib/firebase_options.dart` conserva los
-marcadores `REEMPLAZAR_...`, la app se detiene con un mensaje explícito.
+No se activa Firebase por defecto. El bootstrap exige opciones configuradas
+cuando se solicita Firebase. Las cuentas demo no se trasladan a Firebase.
 
-## Arquitectura
+## Arquitectura y estructura
 
-El proyecto se organiza por funcionalidades y respeta la regla de dependencia
-unidireccional:
-
-```text
-presentation  →  domain  ←  data
-      │             │
-      └──── core ───┘
-```
-
-- `domain`: entidades, contratos de repositorio, errores y cálculos puros. No
-  importa Flutter, Firebase ni HTTP.
-- `data`: adaptadores (memoria, Firestore, HTTP), mappers y excepciones de
-  infraestructura. Implementan los contratos de `domain`.
-- `presentation`: pantallas, widgets y blocs. No acceden a Firebase ni a
-  `http`; leen repositorios inyectados.
-- `core`: tema, rutas, configuración, utilidades y widgets transversales.
-- `app.dart` y `app_dependencies.dart`: composición e inyección. El único lugar
-  que decide entre demo y Firebase.
-
-Mapa de carpetas:
+Regla principal: presentación → dominio ← datos. El dominio no importa
+Flutter, Firebase ni HTTP. La composición inyecta los contratos; se conserva
+el uso del traductor de errores de datos desde AuthBloc del código base.
 
 ```text
 lib/
-├── main.dart                      # bootstrap de dependencias y runApp
-├── app.dart                       # providers, GoRouter y MaterialApp
-├── app_dependencies.dart          # demo vs Firebase; clima real vs demo
-├── firebase_options.dart          # plantilla de flutterfire configure
-├── core/
-│   ├── config/                    # AppConfig, FirebaseBootstrap
-│   ├── router/                    # rutas, authRedirect, refresh stream
-│   ├── theme/                     # Material 3 + ThemeCubit
-│   └── utils/                     # formato de soles y fechas
-├── features/
-│   ├── auth/                      # entidad, repo, AuthBloc y pantallas
-│   ├── wallet/                    # movimientos, resumen, BLoC y CRUD
-│   ├── weather/                   # Open-Meteo, excepciones, WeatherBloc
-│   ├── dashboard/                 # cálculo, filtros y gráficas
-│   └── navigation/                # HomeShell con NavigationBar
-├── firestore.rules                # reglas (inseguras al inicio)
-├── firebase.json                  # emuladores y deploy de reglas
-└── tool/verificar_entrega.sh      # verificación automática de la entrega
+  main.dart, app.dart, app_dependencies.dart, firebase_options.dart
+  core/        configuración, rutas, tema y utilidades
+  features/
+    auth/      acceso, sesión, errores y guardián
+    wallet/    movimientos, resumen, repositorios, mapper y BLoC
+    weather/   cliente HTTP, errores de dominio, BLoC y tarjeta
+    dashboard/ cálculo puro, filtros y gráficas
+    navigation/ contenedor de pestañas
+test/
+  base/        30 casos originales y pruebas propias
+  acceptance/  46 casos oficiales, sin modificaciones
+  support/     datos deterministas
+integration_test/wallet_flow_test.dart
+docs/          arquitectura, bitácora, seguridad, rendimiento y checklist
+tool/verificar_entrega.sh
+firestore.rules, firebase.json, firestore.indexes.json
+android/       manifiesto, Gradle y plantilla de firma
 ```
 
-Decisiones relevantes:
+Flujos:
+- AuthBloc restaura y escucha la sesión; el router reevalúa authRedirect.
+- MovementsBloc mantiene una lectura activa con emit.forEach. Las escrituras
+  no anuncian éxito por su cuenta; el stream confirma los resúmenes.
+- Firestore deriva la ruta del UID de sesión. El mapper conserva los campos
+  y utiliza el ID del documento como identificador.
+- El cliente del clima distingue timeout, HTTP, conexión, formato y otros
+  fallos. El botón de reintento repite el flujo de carga.
+- DashboardCalculator aplica filtros inclusivos por día, agrupa categorías
+  y saldos por año/mes. Los widgets solo representan esos resultados.
 
-1. **Repositorio reactivo.** `WalletRepository.watchSummary()` emite el estado
-   vigente y cada cambio; las escrituras no devuelven el resumen. El bloc usa
-   `emit.forEach` y el stream es la fuente de verdad.
-2. **BLoC por encima de la UI.** La pantalla no calcula saldos ni filtros; el
-   dominio (`WalletSummary`, `DashboardCalculator`) lo hace y se prueba sin
-   widgets.
-3. **Rutas protegidas declarativas.** `authRedirect` es una función pura y
-   `GoRouter` la reevalúa con `refreshListenable`; el cierre de sesión expulsa
-   del área privada sin navegación manual.
-4. **Firestore aislado por usuario.** La ruta `users/{uid}/transactions` se
-   deriva de la sesión; las reglas deben exigir `request.auth.uid == uid`.
-5. **Modo demo primero.** El laboratorio debe poder ejecutarse sin credenciales
-   ni conexión; los adaptadores reales se activan por `--dart-define`.
-6. **Inyección por constructor.** Blocs y repositorios reciben sus dependencias
-   por constructor, lo que permite pruebas deterministas con `bloc_test`,
-   `mocktail` y `fake_cloud_firestore`.
+Mapa original y decisiones: [ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
-## Mapa de trabajo (TODOs y pruebas de aceptación)
-
-| Hito | Sesiones | Qué falta | Archivos clave | Pruebas de aceptación |
-|---|---|---|---|---|
-| H1 · Arquitectura y BLoC | S1–S2, S6 | `MovementUpdated`, manejo de errores de stream y operaciones | `movements_bloc.dart` | `test/acceptance/hito1_movements_bloc_test.dart` |
-| H2 · Acceso y rutas | S3–S4 | `AuthStarted`, `AuthErrorMapper`, `authRedirect` y cableado | `auth_bloc.dart`, `auth_error_mapper.dart`, `auth_redirect.dart`, `app_router.dart` | `test/acceptance/hito2_auth_router_test.dart` |
-| H3 · Firestore y reglas | S5–S6 | `FirestoreWalletRepository`, `firestore.rules`, pruebas de aislamiento | `firestore_wallet_repository.dart`, `firestore.rules`, `movement_mapper.dart` | `test/acceptance/hito3_firestore_repository_test.dart`, `test/acceptance/hito3_rules_test.dart` |
-| H4 · REST y panel | S7–S8 | Manejo de errores HTTP, reintento, cálculo de panel y gráficas | `http_weather_repository.dart`, `weather_bloc.dart`, `dashboard_calculator.dart`, `category_chart.dart`, `monthly_chart.dart` | `test/acceptance/hito4_weather_test.dart`, `test/acceptance/hito4_dashboard_test.dart` |
-| H5 · Calidad y release | S9–S10 | Pruebas nuevas, cobertura, manifest, firma, documentación y checklist | `AndroidManifest.xml`, `build.gradle.kts`, `.gitignore`, `docs/`, `README.md` | `tool/verificar_entrega.sh` + evidencias |
-
-> La guía de la EPL-UII asigna un prompt efectivo (P0–P9) a cada hito. No
-> empieces a programar sin leer el contexto y los criterios de aceptación.
-
-### Estado esperado de las pruebas
-
-```text
-test/base/       30 pruebas   ✓ pasan desde el inicio
-test/acceptance/ 46 pruebas   ✗ 41 fallan al inicio · 5 pasan (línea base parcial)
-```
-
-Al terminar, `flutter test` debe ejecutar **toda** la suite sin fallos. Las
-pruebas de aceptación no son un adorno: definen el comportamiento mínimo
-observable. Si una prueba no cubre un caso que consideras importante, agrega
-la tuya en `test/base/` o en un archivo nuevo y documéntala en el informe.
-
-## Verificación de la entrega
+## Verificación
 
 ```bash
-./tool/verificar_entrega.sh              # analyze + tests + comprobaciones
-./tool/verificar_entrega.sh --coverage   # además mide cobertura
-./tool/verificar_entrega.sh --skip-tests # solo comprobaciones estáticas
+flutter analyze
+flutter test
+flutter test --coverage
+bash tool/verificar_entrega.sh --coverage
+flutter test integration_test/wallet_flow_test.dart -d emulator-5554 --dart-define=USE_LIVE_WEATHER=false
 ```
 
-El script verifica, entre otros:
+En Windows, usar Git Bash, por ejemplo:
+`& 'C:\Program Files\Git\bin\bash.exe' ./tool/verificar_entrega.sh --coverage`.
 
-- `flutter analyze` sin observaciones y suite completa en verde;
-- `firestore.rules` sin comodín global ni `if true`, con aislamiento por uid;
-- `android.permission.INTERNET` en el manifiesto principal;
-- `android/key.properties.example`, firma condicional en Gradle y `.gitignore`;
-- existencia y contenido mínimo de los documentos de release, seguridad y
-  rendimiento;
-- ausencia de patrones de credenciales evidentes (`AIza...`, claves privadas).
+El script no omite fallos. Revisa cobertura, reglas, manifiesto, firma,
+documentos y archivos sensibles. Sus avisos no prueban aceptación en Play ni
+sustituyen la revisión humana. El cálculo de líneas desde LCOV no requiere
+tener instalada la utilidad lcov. No se usan llamadas reales a Open-Meteo
+ni credenciales reales en las pruebas automatizadas.
 
-La cobertura se genera con `flutter test --coverage`; el resumen se obtiene con
-`lcov --summary coverage/lcov.info` (si `lcov` está instalado) o revisando
-`coverage/lcov.info`. Objetivo de la evaluación: **≥ 70 % de líneas** y pruebas
-significativas en los flujos críticos.
+## Configuración de Firebase
 
-## Firebase (H3 y H5)
+1. Registrar la app Android con el paquete existente; habilitar correo/contraseña.
+2. Crear Firestore Standard `(default)` en modo producción.
+3. Ejecutar `firebase login` y
+   `dart pub global run flutterfire_cli:flutterfire configure --platforms=android`
+   usando FlutterFire CLI; seleccionar el proyecto correcto, sin añadir paquetes
+   ya presentes ni cambiar el identificador de Android.
+4. Publicar [firestore.rules](firestore.rules) en el proyecto correcto.
+5. Ejecutar el modo Firebase y crear cuentas de prueba propias.
 
-1. Crea el proyecto en <https://console.firebase.google.com/>.
-2. Registra la app Android con `applicationId` `pe.edu.unsaac.wallet_unsaac`.
-3. Habilita **Authentication → Correo electrónico/contraseña**.
-4. Crea **Cloud Firestore** en modo producción.
-5. Ejecuta `flutterfire configure` y selecciona el proyecto y Android. Esto
-   reemplaza `lib/firebase_options.dart` y puede generar
-   `android/app/google-services.json`.
-6. Despliega las reglas: `firebase deploy --only firestore:rules` (requiere
-   `firebase-tools` y sesión iniciada). También puedes pegarlas en la consola.
-7. Ejecuta `flutter run --dart-define=USE_FIREBASE=true`.
+Modelo: `users/{uid}/transactions/{txId}`, campos title, category, amount,
+type (`income`/`expense`) y date (Timestamp). Las reglas exigen sesión y
+propiedad del UID; no implementan validación exhaustiva del esquema.
 
-Modelo de datos:
+El estudiante confirmó almacenamiento real; aislamiento y persistencia tras
+reiniciar con Firebase real no se dan por comprobados únicamente por esa
+confirmación. P4 verificó 16 casos de reglas en emuladores locales.
 
-```text
-users/{uid}/transactions/{txId}
-  title:    string
-  category: string
-  amount:   number (siempre positivo)
-  type:     "income" | "expense"
-  date:     Timestamp
-```
-
-No se versionan `android/app/google-services.json`, `android/key.properties`,
-`*.jks`, `*.keystore`, cuentas de servicio ni contraseñas. `firebase_options.dart`
-contiene claves públicas de identificación; la autorización real vive en las
-reglas y en Firebase Auth.
-
-### Emulador opcional
-
-Si tienes Firebase CLI y Java:
+## Firma y compilación del AAB
 
 ```bash
-firebase emulators:start --only auth,firestore
+flutter build appbundle --release
 ```
 
-El archivo `firebase.json` ya declara los puertos de Auth (9099), Firestore
-(8080) y UI (4000). Para conectar la app al emulador debes agregar la
-inicialización de emuladores en `main.dart` o en una variante de bootstrap;
-no es obligatorio para la evaluación.
+Salida: `build/app/outputs/bundle/release/app-release.aab`.
+Ese comando conserva el modo demo por defecto y el clima HTTP; no activa
+Firestore real dentro del artefacto.
 
-## Clima (H4)
+- [android/key.properties.example](android/key.properties.example) contiene
+  solo marcadores. Para usar una clave propia, copiar a key.properties
+  localmente y completar storePassword, keyPassword, keyAlias y storeFile.
+- storeFile se resuelve desde android/app. Nunca guardar la clave ni sus
+  contraseñas en Git o en el informe.
+- Si existe key.properties, se exigen las cuatro propiedades y se utiliza
+  signingConfigs.release. Datos incompletos o una clave inválida fallan;
+  no se ocultan mediante una firma debug.
+- Si no existe, se usa debug como respaldo local con advertencia explícita.
+- Google Services se aplica cuando existe el archivo Android local; el demo
+  no exige conservar ese archivo dentro del repositorio.
+- El manifiesto principal incluye INTERNET para todas las variantes.
+- El AAB de P8 fue validado con bundletool 1.18.3 y su certificado debug
+  fue confirmado. La validación estructural no es una prueba de instalación
+  del AAB ni de aceptación en Google Play.
 
-Se usa la API pública de Open-Meteo, sin API key:
+El archivo raíz de exclusiones protege propiedades, keystores, configuración
+Android, cuentas de servicio con nombres habituales y archivos de entorno.
+Las opciones Dart de Firebase contienen identificadores públicos; la
+autorización depende de Auth y de las reglas. Las restricciones de API en
+consola todavía requieren revisión.
 
-```text
-GET https://api.open-meteo.com/v1/forecast
-  ?latitude=-13.5318
-  &longitude=-71.9675
-  &current=temperature_2m,wind_speed_10m,weather_code
-  &timezone=America/Lima
-```
+## Límites y cierre
 
-La documentación oficial está en <https://open-meteo.com/en/docs>. El cliente
-`HttpWeatherRepository` recibe `http.Client` y `timeout` por constructor para
-poder probarse con `MockClient`. La tarjeta del panel muestra carga, éxito y
-error con acción de reintento.
+- No se publicó en Google Play, no se creó una pista ni un enlace de instalación.
+- No hay clave de producción configurada. El AAB actual no está listo para
+  presentarse como un release firmado para una pista de Play.
+- P7 detectó frames lentos en el emulador con trazado; no se afirma rendimiento
+  de producción, ausencia de fugas o resultados con colecciones grandes.
+- Las pruebas no cubren por completo el adaptador Firebase Auth y su bootstrap.
+- P8 autorizado para guardar en Git. Revisión P9, etiqueta y entrega del informe pendientes.
+- No se inventan decisiones, iteraciones propias ni reflexiones del estudiante.
 
-## Flujo de trabajo Git sugerido
-
-```bash
-# Si el repositorio aún no está inicializado:
-git init
-git add .
-git commit -m "chore: línea base del release candidate 2.0"
-
-git switch -c release/2.0-rc2
-# commits atómicos por hito; mensajes en imperativo y con alcance
-git commit -m "feat(wallet): implementa MovementUpdated y manejo de errores"
-# ...
-git tag -a v2.0.0-rc2 -m "Release candidate 2 de Wallet UNSAAC"
-git push origin release/2.0-rc2 --tags
-```
-
-El informe debe poder rastrear cada cambio a un commit, un prompt y una prueba.
-Evita un único commit gigante: impide evaluar el proceso y la autoría.
-
-## Documentación de apoyo
-
-- `docs/ARQUITECTURA.md`: mapa detallado de capas, flujos y decisiones.
-- `docs/checklist_publicacion.md`: checklist de release que debes completar.
-- `docs/seguridad.md`: revisión de seguridad y reglas (plantilla).
-- `docs/rendimiento.md`: evidencia de perfilado con DevTools (plantilla).
-- `docs/bitacora_prompts.md`: registro de prompts y correcciones (plantilla).
-- `../01_Guia_Evaluacion/`: guía con el método Devin, prompts P0–P9 y
-  criterios de aceptación.
-- `../02_Plantilla_Informe/`: formato común del informe.
-- `../04_Rubrica/`: rúbrica analítica de 100 puntos.
-
-## Limitaciones conocidas del estado inicial
-
-- El botón de editar abre el formulario, pero `MovementUpdated` aún no está
-  implementado en el bloc.
-- Al reiniciar la app, la sesión no se restaura (`AuthStarted` pendiente).
-- Las rutas privadas son accesibles sin sesión (`authRedirect` pendiente).
-- En modo Firebase, el repositorio de Firestore lanza `UnimplementedError` y
-  las reglas están abiertas.
-- El clima colapsa todos los errores en un mensaje genérico y el botón
-  «Reintentar» aún no recarga.
-- El panel muestra totales, pero sin filtros efectivos, categorías ni gráficas.
-- No hay firma de release ni permiso de Internet en el manifiesto principal.
-- No se incluyen credenciales ni proyecto Firebase real.
-
-Cada limitación corresponde a un hito y a un prompt de la guía. Al terminarlos,
-actualiza este README y los documentos de `docs/` con tus resultados reales.
-
-## Uso de IA
-
-La evaluación permite Devin (devin.ai, Cognition) u otra IA generativa. No se
-califica la marca, sino el método: contexto, alcance, criterios verificables,
-iteración y revisión humana. Guarda cada prompt relevante, la respuesta
-resumida, lo que aceptaste o rechazaste y cómo lo verificaste. La plantilla de
-informe tiene una sección y una bitácora para ello. No pegues secretos,
-credenciales ni datos personales en un chat de IA.
+El registro de prompts está en [bitacora_prompts.md](docs/bitacora_prompts.md).
+Conservar prompts completos y respuestas clave en el Anexo A del informe,
+declarar la asistencia de IA y revisar cada cambio antes de aceptarlo.

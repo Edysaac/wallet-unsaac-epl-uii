@@ -1,0 +1,6 @@
+# Copiar a android/key.properties solo en el equipo local; nunca versionarlo.
+# storeFile se resuelve desde android/app. Sustituir todos los marcadores.
+storePassword=CAMBIAR_LOCALMENTE
+keyPassword=CAMBIAR_LOCALMENTE
+keyAlias=wallet-unsaac
+storeFile=../keystore/wallet-unsaac.jks
