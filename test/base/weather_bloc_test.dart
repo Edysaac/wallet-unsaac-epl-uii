@@ -17,10 +17,7 @@ void main() {
         repository: _StubWeatherRepository(snapshot: sampleWeather),
       ),
       act: (bloc) => bloc.add(const WeatherLoadRequested()),
-      expect: () => [
-        const WeatherLoading(),
-        WeatherReady(sampleWeather),
-      ],
+      expect: () => [const WeatherLoading(), WeatherReady(sampleWeather)],
     );
 
     blocTest<WeatherBloc, WeatherState>(
@@ -34,6 +31,21 @@ void main() {
       expect: () => [
         const WeatherLoading(),
         WeatherFailure(const WeatherTimeoutException().message),
+      ],
+    );
+
+    blocTest<WeatherBloc, WeatherState>(
+      'un reintento que vuelve a fallar emite carga y el nuevo error',
+      build: () => WeatherBloc(
+        repository: _StubWeatherRepository(
+          error: const WeatherNetworkException(),
+        ),
+      ),
+      seed: () => WeatherFailure(const WeatherTimeoutException().message),
+      act: (bloc) => bloc.add(const WeatherRetryRequested()),
+      expect: () => [
+        const WeatherLoading(),
+        WeatherFailure(const WeatherNetworkException().message),
       ],
     );
   });
