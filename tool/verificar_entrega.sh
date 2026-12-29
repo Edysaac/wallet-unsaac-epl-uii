@@ -156,8 +156,8 @@ require_file "android/key.properties.example" \
   "Plantilla de credenciales de firma"
 require_contains "android/app/build.gradle.kts" 'key\.properties' \
   "Lectura de key.properties en Gradle"
-require_contains "android/app/build.gradle.kts" 'signingConfigs' \
-  "Bloque signingConfigs en Gradle"
+require_contains "android/app/build.gradle.kts" 'create\("release"\)|getByName\("release"\)' \
+  "Configuración explícita de firma release en Gradle"
 require_contains ".gitignore" 'key\.properties' \
   "key.properties excluido en .gitignore"
 if grep -qE '\*\.(jks|keystore)|keystore/' .gitignore 2>/dev/null; then
@@ -166,13 +166,41 @@ else
   fail "Falta excluir *.jks / *.keystore en .gitignore"
 fi
 
-# Patrones de secretos evidentes en código y configuración versionable.
-SECRET_HITS="$(grep -RIlE 'AIza[0-9A-Za-z_-]{25,}|BEGIN (RSA |EC )?PRIVATE KEY|"private_key"' \
-  lib android docs README.md firestore.rules 2>/dev/null || true)"
+# Se inspeccionan archivos versionados y candidatos no ignorados, no cachés
+# ni configuraciones locales excluidas. Los archivos sensibles ya versionados
+# se detectan aunque coincidan con una regla de .gitignore.
+SECRET_HITS=""
+PUBLIC_FIREBASE_KEYS=0
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  fail "El escaneo de secretos requiere un repositorio Git"
+else
+  while IFS= read -r -d '' file; do
+    case "${file,,}" in
+      */google-services.json|google-services.json|*/key.properties|key.properties|*.jks|*.keystore|*.p12)
+        fail "Archivo sensible versionado o no ignorado: $file"
+        ;;
+    esac
+    [ -f "$file" ] || continue
+    if grep -IqE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|"private_key"[[:space:]]*:|"type"[[:space:]]*:[[:space:]]*"service_account"|ya29\.[A-Za-z0-9_-]+' "$file"; then
+      SECRET_HITS="$SECRET_HITS $file"
+    fi
+    if grep -IqE 'AIza[0-9A-Za-z_-]{25,}' "$file"; then
+      case "$file" in
+        lib/firebase_options.dart|android/app/google-services.json)
+          PUBLIC_FIREBASE_KEYS=1
+          ;;
+        *) SECRET_HITS="$SECRET_HITS $file" ;;
+      esac
+    fi
+  done < <(git ls-files -z --cached --others --exclude-standard | sort -zu)
+fi
 if [ -n "$SECRET_HITS" ]; then
-  fail "Posibles secretos en archivos versionables: $(echo "$SECRET_HITS" | tr '\n' ' ')"
+  fail "Posibles secretos en archivos versionables:$SECRET_HITS"
 else
   ok "No se detectaron patrones evidentes de credenciales"
+fi
+if [ "$PUBLIC_FIREBASE_KEYS" -eq 1 ]; then
+  warn "Configuración pública de Firebase detectada; revisar restricciones de API en consola (no verificadas por este script)"
 fi
 
 section "Documentación y release"

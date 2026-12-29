@@ -56,6 +56,55 @@ void main() {
     );
 
     blocTest<MovementsBloc, MovementsState>(
+      'un inicio repetido no duplica una lectura que sigue activa',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(const MovementsStarted());
+        await repository.readStarted.future;
+        final ready = bloc.stream.firstWhere(
+          (state) => state is MovementsReady,
+        );
+        repository.readController.add(repository.summary);
+        await ready;
+        bloc.add(const MovementsStarted());
+        await Future<void>.delayed(Duration.zero);
+      },
+      expect: () => [
+        const MovementsLoading(),
+        MovementsReady(repository.summary),
+      ],
+      verify: (_) => expect(repository.readCalls, 1),
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
+      'reintentar tras un fallo de escritura recupera la lectura aún activa',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(const MovementsStarted());
+        await repository.readStarted.future;
+        final ready = bloc.stream.firstWhere(
+          (state) => state is MovementsReady,
+        );
+        repository.readController.add(repository.summary);
+        await ready;
+        final failure = bloc.stream.firstWhere(
+          (state) => state is MovementsFailure,
+        );
+        bloc.add(const MovementsCleared());
+        await failure;
+        bloc.add(const MovementsStarted());
+        await Future<void>.delayed(Duration.zero);
+      },
+      expect: () => [
+        const MovementsLoading(),
+        MovementsReady(repository.summary),
+        const MovementsFailure(MovementsBloc.clearFailureMessage),
+        MovementsReady(repository.summary),
+      ],
+      verify: (_) => expect(repository.readCalls, 1),
+    );
+
+    blocTest<MovementsBloc, MovementsState>(
       'cancela un stream que falla aunque siga abierto antes de reintentar',
       build: buildBloc,
       act: (bloc) async {

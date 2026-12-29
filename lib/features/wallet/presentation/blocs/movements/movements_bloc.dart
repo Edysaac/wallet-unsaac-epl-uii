@@ -27,6 +27,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   }
 
   final WalletRepository _repository;
+  bool _isListening = false;
+  WalletSummary? _latestSummary;
 
   /// Mensajes estables que la interfaz puede mostrar tal cual. Al vivir en el
   /// bloc, las pruebas verifican el texto sin duplicarlo.
@@ -53,16 +55,30 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementsStarted event,
     Emitter<MovementsState> emit,
   ) async {
+    // El stream ya entrega cada cambio; no se necesita otra escucha paralela.
+    if (_isListening) {
+      final summary = _latestSummary;
+      if (state is MovementsFailure && summary != null) {
+        emit(MovementsReady(summary));
+      }
+      return;
+    }
+    _isListening = true;
     emit(const MovementsLoading());
     try {
       await emit.forEach<WalletSummary>(
         _repository.watchSummary(),
-        onData: MovementsReady.new,
+        onData: (summary) {
+          _latestSummary = summary;
+          return MovementsReady(summary);
+        },
       );
       if (emit.isDone) return;
     } on Exception {
       if (emit.isDone) return;
       emit(const MovementsFailure(loadFailureMessage));
+    } finally {
+      _isListening = false;
     }
   }
 
